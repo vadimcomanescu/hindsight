@@ -1278,7 +1278,7 @@ Wrong:   entities as an array of objects with a "text" key ← never use this fo
 Use an empty array [] only when the fact truly names nothing.
 
 Include: people names, organizations, places, key objects, abstract concepts (career, friendship, etc.)
-Always include "user" when fact is about the user.{examples}"""
+When a speaker or person is named in the transcript or context, use their name rather than a generic label like "user" (or its local-language equivalent); include "user" only when the speaker is unnamed.{examples}"""
 
 # Concise mode guidelines
 _CONCISE_GUIDELINES = """══════════════════════════════════════════════════════════════════════════
@@ -1501,7 +1501,7 @@ Extract ALL of the following from the fact:
 - Significant objects mentioned (coffee maker, new car, wedding dress)
 - Abstract concepts/themes (friendship, career growth, loss, celebration)
 
-ALWAYS include "user" when fact is about the user.
+When a speaker or person is named in the transcript or context, use their name rather than a generic label like "user" (or its local-language equivalent); include "user" only when the speaker is unnamed.
 Extract anything that could help link related facts together."""
 
 
