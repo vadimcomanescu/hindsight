@@ -1758,16 +1758,22 @@ def _build_observation_tree_from_units(
     bank_id: str,
     tz: tzinfo,
     stop: threading.Event,
+    *,
+    filtered_scope: bool = False,
 ) -> "TreeFolder":
     """The observation tree of ``units``. CPU only, so callers run it off the event loop."""
-    from .observation_tree import TreeObservation, build_observation_tree
+    from .observation_tree import TreeObservation, build_observation_tree, visible_tree_entities
 
     observations = [
         TreeObservation(
             id=u.unit_id,
             text=u.text,
             proof_count=u.proof_count or 1,
-            entities=[e["canonical_name"] for e in entity_map.get(u.unit_id, [])],
+            entities=visible_tree_entities(
+                u.text,
+                [e["canonical_name"] for e in entity_map.get(u.unit_id, [])],
+                filtered=filtered_scope,
+            ),
             occurred_start=u.occurred_start,
             occurred_end=u.occurred_end,
             mentioned_at=u.mentioned_at,
@@ -17358,11 +17364,20 @@ class MemoryEngine(MemoryEngineInterface):
                             )
                         )
             tz = bank_timezone(await self._config_resolver.resolve_full_config(bank_id, request_context))
+            filtered_scope = bool(tags or tag_groups)
             # Off the event loop, like the entity graph: building the observations and the tree is
             # seconds of CPU on a large bank, and health checks and every other request wait meanwhile.
             stop = threading.Event()
             try:
-                return await asyncio.to_thread(_build_observation_tree_from_units, units, entity_map, bank_id, tz, stop)
+                return await asyncio.to_thread(
+                    _build_observation_tree_from_units,
+                    units,
+                    entity_map,
+                    bank_id,
+                    tz,
+                    stop,
+                    filtered_scope=filtered_scope,
+                )
             except asyncio.CancelledError:
                 # The request was abandoned; the thread can't be cancelled, so tell it to stop.
                 stop.set()
