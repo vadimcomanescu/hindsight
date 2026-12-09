@@ -38,8 +38,8 @@ class _StubConn:
         return self._rows
 
 
-def _row(ord_: int, df: float, has_lexeme: bool = True) -> dict:
-    return {"ord": ord_, "df": df, "has_lexeme": has_lexeme}
+def _row(ord_: int, df: float, has_lexeme: bool = True, has_stats: bool = True) -> dict:
+    return {"ord": ord_, "df": df, "has_lexeme": has_lexeme, "has_stats": has_stats}
 
 
 # --------------------------------------------------------------------------
@@ -243,6 +243,45 @@ async def test_selects_rare_term_from_real_pg_stats(pg0_db_url):
             max_doc_freq=0.5,
         )
         assert short == ["zzrareterm"]
+    finally:
+        await conn.execute(f'DROP TABLE IF EXISTS public."{table}"')
+        await conn.close()
+
+
+@pytest.mark.asyncio
+async def test_empty_pg_stats_keeps_all_non_stopword_tokens():
+    tokens = ["the", "alpha", "beta", "gamma", "delta", "inv0308"]
+    rows = [
+        _row(1, 0.0, has_lexeme=False, has_stats=False),
+        _row(2, 0.0, has_lexeme=True, has_stats=False),
+        _row(3, 0.0, has_lexeme=True, has_stats=False),
+        _row(4, 0.0, has_lexeme=True, has_stats=False),
+        _row(5, 0.0, has_lexeme=True, has_stats=False),
+        _row(6, 0.0, has_lexeme=True, has_stats=False),
+    ]
+    result = await select_selective_bm25_tokens(
+        _StubConn(rows), tokens, schema="public", table="memory_units", language="english", max_terms=2
+    )
+    assert result == ["alpha", "beta", "gamma", "delta", "inv0308"]
+
+
+@pytest.mark.asyncio
+async def test_pre_analyze_table_preserves_trailing_identifier_in_real_pg(pg0_db_url):
+    table = f"bm25_no_stats_{uuid4().hex[:8]}"
+    conn = await asyncpg.connect(pg0_db_url)
+    try:
+        await conn.execute(f'CREATE TABLE public."{table}" (search_vector tsvector)')
+        # Insert without running ANALYZE so pg_stats has no entry for this table.
+        await conn.execute(
+            f"""INSERT INTO public."{table}" (search_vector) VALUES (to_tsvector('english', $1))""",
+            "invoice inv0308 due next week",
+        )
+        tokens = ["what", "is", "the", "status", "of", "delivery", "schedule", "inv0308"]
+        result = await select_selective_bm25_tokens(
+            conn, tokens, schema="public", table=table, language="english", max_terms=2
+        )
+        assert "inv0308" in result
+        assert "the" not in result
     finally:
         await conn.execute(f'DROP TABLE IF EXISTS public."{table}"')
         await conn.close()
