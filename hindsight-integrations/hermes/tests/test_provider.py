@@ -1415,3 +1415,18 @@ def test_session_context_skipped_while_the_embedded_daemon_is_down(provider, mon
     monkeypatch.setattr(plugin, "_daemon_is_running", lambda profile: False)
     assert "Session Context" not in instance.system_prompt_block()
     assert client.reads == []
+
+
+def test_recall_min_scores_survives_rrf_failover_when_reranker_scores_are_none(provider):
+    results = [
+        ("kept on rrf failover", {"semantic": 0.78, "reranker": None}),
+        ("below semantic floor", {"semantic": 0.30, "reranker": None}),
+    ]
+    instance, _ = provider(
+        {"recall_sync": True, "recall_min_scores": {"reranker": 0.25, "semantic": 0.5}},
+        client=FakeClient(recall_texts=results),
+    )
+    out = instance.prefetch("who covers supplier calls?")
+    assert "kept on rrf failover" in out
+    assert "below semantic floor" not in out
+    instance.shutdown()

@@ -75,6 +75,7 @@ from .settings import (
     _daemon_llm_provider,
     _discover_cwd_bank_id,
     _fill_tag_templates,
+    _filter_by_min_scores,
     _format_memory,
     _normalize_min_scores,
     _normalize_observation_scopes,
@@ -2184,7 +2185,7 @@ class HindsightMemoryProvider(MemoryProvider):
                 self._mark_bank_ok("recall", bank_id)
             bank_results = resp.results or []
             if self._recall_min_scores:
-                bank_results = [r for r in bank_results if _clears_min_scores(r, self._recall_min_scores)]
+                bank_results = _filter_by_min_scores(bank_results, self._recall_min_scores)
             # Drop only what an earlier bank already returned; one bank's own answer passes
             # through untouched, so a single-bank recall is exactly the server's response.
             kept = [r for r in bank_results if getattr(r, "text", None) not in seen]
