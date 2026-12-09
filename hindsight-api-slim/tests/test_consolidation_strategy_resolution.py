@@ -441,3 +441,16 @@ def test_each_pattern_has_its_own_mode():
     assert _mission(config, ["company:acme"]) == GENERIC
     assert _mission(config, ["company:acme", "user:dana"]) == BANK_MISSION, "exact pattern, extra tag"
     assert _mission(config, ["team:exec", "user:dana"]) == GENERIC, "all pattern, extra tag allowed"
+
+
+def test_only_a_scope_whose_strategy_sets_a_mission_has_a_mission_of_its_own():
+    config = _config(
+        [
+            {"scopes": [{"tags": ["company:*"]}], "observations_mission": GENERIC},
+            {"scopes": [{"tags": ["team:*"]}], "max_observations_per_scope": 20},
+        ]
+    )
+
+    assert _config_for_scope(config, ["company:acme"]).own_observations_mission is True
+    assert _config_for_scope(config, ["team:sales"]).own_observations_mission is False
+    assert _config_for_scope(config, ["user:dana"]).own_observations_mission is False
