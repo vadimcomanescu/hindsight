@@ -3052,6 +3052,11 @@ class UpdateDocumentRequest(BaseModel):
         "Memories whose resolved scopes change lose their observations and are re-consolidated; the rest "
         "keep theirs. Also becomes the scoping a later reprocess of the document uses.",
     )
+    consolidate: bool = Field(
+        default=True,
+        description="Whether to automatically trigger async consolidation when scopes change. "
+        "Set to false during batched document updates and trigger POST /consolidate once after the batch.",
+    )
 
 
 class UpdateDocumentResponse(BaseModel):
@@ -8145,6 +8150,7 @@ def _register_routes(app: FastAPI):
                 add_tags=body.add_tags,
                 remove_tags=body.remove_tags,
                 observation_scopes=body.observation_scopes,
+                consolidate=body.consolidate,
                 request_context=request_context,
             )
             if not result:
